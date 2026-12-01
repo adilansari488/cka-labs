@@ -1,0 +1,6 @@
+TITLE="Services: ClusterIP / NodePort / named ports / expose"
+DOMAIN="Services & Networking"
+REQUIRES="none"
+NAMESPACES="cka-16"
+TIME="10"
+DIFFICULTY="easy"

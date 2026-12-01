@@ -1,0 +1,6 @@
+TITLE="Migrate an Ingress to Gateway API (TLS + redirect)"
+DOMAIN="Services & Networking"
+REQUIRES="none"
+NAMESPACES="cka-19"
+TIME="15"
+DIFFICULTY="medium"

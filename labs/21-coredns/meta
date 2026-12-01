@@ -1,0 +1,6 @@
+TITLE="CoreDNS: troubleshoot cluster DNS + custom hosts entry"
+DOMAIN="Services & Networking"
+REQUIRES="none"
+NAMESPACES="cka-21"
+TIME="15"
+DIFFICULTY="hard"

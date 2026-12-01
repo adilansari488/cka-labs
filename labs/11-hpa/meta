@@ -1,0 +1,6 @@
+TITLE="HorizontalPodAutoscaler (autoscaling/v2 + behavior)"
+DOMAIN="Workloads & Scheduling"
+REQUIRES="none"
+NAMESPACES="cka-11"
+TIME="10"
+DIFFICULTY="medium"

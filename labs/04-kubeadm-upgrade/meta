@@ -1,0 +1,6 @@
+TITLE="kubeadm: upgrade the control plane node"
+DOMAIN="Cluster Architecture"
+REQUIRES="kubeadm"
+NAMESPACES=""
+TIME="25"
+DIFFICULTY="hard"

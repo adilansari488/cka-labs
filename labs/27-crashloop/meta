@@ -1,0 +1,6 @@
+TITLE="Troubleshoot: CrashLoopBackOff, config errors, OOMKilled"
+DOMAIN="Troubleshooting"
+REQUIRES="none"
+NAMESPACES="cka-27"
+TIME="15"
+DIFFICULTY="medium"

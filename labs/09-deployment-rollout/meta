@@ -1,0 +1,6 @@
+TITLE="Deployment rolling update, change-cause & rollback"
+DOMAIN="Workloads & Scheduling"
+REQUIRES="none"
+NAMESPACES="cka-09"
+TIME="10"
+DIFFICULTY="easy"

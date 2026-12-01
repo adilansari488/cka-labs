@@ -1,0 +1,6 @@
+TITLE="CRDs: explore custom resources and write a CRD"
+DOMAIN="Cluster Architecture"
+REQUIRES="none"
+NAMESPACES="cka-07"
+TIME="15"
+DIFFICULTY="medium"

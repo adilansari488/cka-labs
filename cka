@@ -1,0 +1,250 @@
+#!/usr/bin/env bash
+# =============================================================================
+# cka - CKA practice lab runner
+#   ./cka list                 list all labs + status
+#   ./cka env                  show detected cluster environment & add-ons
+#   ./cka start   <lab>        (re)create the lab scenario and print the task
+#   ./cka task    <lab>        print the task again
+#   ./cka check   <lab>        verify your work (PASS/FAIL per item + score)
+#   ./cka solution <lab>       show the reference solution
+#   ./cka reset   <lab|all>    clean up a lab (or every started lab)
+#   ./cka progress             score summary per domain
+# <lab> can be a number (5, 05) or part of the name (helm).
+# =============================================================================
+set -uo pipefail
+
+CKA_ROOT="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
+export CKA_ROOT
+# shellcheck source=lib/common.sh
+source "$CKA_ROOT/lib/common.sh"
+export CKA_STATE_DIR CKA_WORK_DIR
+
+PROGRESS_FILE="$CKA_STATE_DIR/progress"
+touch "$PROGRESS_FILE"
+
+usage() { sed -n '3,12p' "$0" | sed 's/^# \{0,1\}//'; }
+
+ensure_env() {
+  if [[ -z "${CKA_ENV:-}" ]]; then CKA_ENV=$(detect_env); fi
+  export CKA_ENV
+}
+
+# ----------------------------------------------------------------------------- lab loading
+resolve_lab() {
+  local q=$1 d
+  shopt -s nullglob
+  [[ "$q" =~ ^[0-9]+$ ]] && q=$(printf '%02d' "$((10#$q))")
+  for d in "$CKA_ROOT"/labs/"$q"*/;  do echo "${d%/}"; shopt -u nullglob; return 0; done
+  for d in "$CKA_ROOT"/labs/*"$q"*/; do echo "${d%/}"; shopt -u nullglob; return 0; done
+  shopt -u nullglob
+  return 1
+}
+
+load_lab() {
+  [[ -n "${1:-}" ]] || die "Missing lab id. Try: ./cka list"
+  LAB_DIR=$(resolve_lab "$1") || die "No lab matches '$1'. Try: ./cka list"
+  LAB_NAME=$(basename "$LAB_DIR")
+  LAB_ID=${LAB_NAME%%-*}
+  TITLE=""; DOMAIN=""; REQUIRES="none"; NAMESPACES=""; TIME="10"; DIFFICULTY="medium"
+  # shellcheck disable=SC1091
+  source "$LAB_DIR/meta"
+  LAB_WORK="$CKA_WORK_DIR/$LAB_ID"
+  LAB_STATE="$CKA_STATE_DIR/lab-$LAB_ID.state"
+  export LAB_DIR LAB_NAME LAB_ID LAB_WORK LAB_STATE
+}
+
+# Prints the reason and returns 1 if the lab can't run here
+lab_requirements() {
+  local r
+  for r in $REQUIRES; do
+    case "$r" in
+      none) ;;
+      node)    has_node_access || { echo "needs node access (kind/kubeadm)"; return 1; } ;;
+      kubeadm) [[ "$CKA_ENV" == kubeadm ]] || { echo "needs a kubeadm cluster"; return 1; } ;;
+      *)       command -v "$r" >/dev/null 2>&1 || { echo "needs '$r' installed"; return 1; } ;;
+    esac
+  done
+}
+
+# Replace {{WORK}} and {{KEY}} (from the lab state file) placeholders
+render() {
+  local content key val
+  content=$(<"$1")
+  content=${content//"{{WORK}}"/"$LAB_WORK"}
+  if [[ -f "$LAB_STATE" ]]; then
+    while IFS='=' read -r key val; do
+      [[ -z "$key" ]] && continue
+      content=${content//"{{$key}}"/"$val"}
+    done <"$LAB_STATE"
+  fi
+  printf '%s\n' "$content"
+}
+
+header() {
+  echo
+  echo "${BOLD}════════════════════════════════════════════════════════════════════${NC}"
+  echo "${BOLD} Lab $LAB_ID - $TITLE${NC}"
+  echo " ${DIM}Domain: $DOMAIN | Difficulty: $DIFFICULTY | Suggested time: ${TIME} min | Env: $CKA_ENV${NC}"
+  echo "${BOLD}════════════════════════════════════════════════════════════════════${NC}"
+}
+
+run_reset() {
+  if [[ -f "$LAB_DIR/reset.sh" ]]; then bash "$LAB_DIR/reset.sh" || warn "reset.sh reported an error"; fi
+  local ns
+  for ns in $NAMESPACES; do
+    kubectl delete ns "$ns" --ignore-not-found --timeout=120s >/dev/null 2>&1 || warn "namespace $ns not fully deleted yet"
+  done
+  rm -rf "${LAB_WORK:?}"
+  rm -f "${LAB_STATE:?}"
+}
+
+last_result() { # id -> "STATUS SCORE"
+  awk -F'|' -v id="$1" '$1==id {s=$2; sc=$3} END {if (s) print s, sc}' "$PROGRESS_FILE"
+}
+
+# ----------------------------------------------------------------------------- commands
+cmd_list() {
+  ensure_env
+  local d id status note res
+  printf "${BOLD}%-4s %-24s %-52s %-12s %s${NC}\n" "ID" "DOMAIN" "TITLE" "STATUS" "NOTES"
+  for d in "$CKA_ROOT"/labs/*/; do
+    load_lab "$(basename "$d")"
+    res=$(last_result "$LAB_ID"); status=${res:-"-"}
+    [[ -f "$LAB_STATE" && -z "$res" ]] && status="started"
+    note=$(lab_requirements) || note="SKIP: $note"
+    [[ -z "$note" ]] && note="${DIM}${REQUIRES/none/}${NC}"
+    status=$(printf '%-12s' "$status")
+    case "$status" in PASS*) status="${GREEN}${status}${NC}" ;; FAIL*) status="${RED}${status}${NC}" ;; esac
+    printf "%-4s %-24s %-52s %s %b\n" "$LAB_ID" "${DOMAIN:0:24}" "${TITLE:0:52}" "$status" "$note"
+  done
+  echo; echo "${DIM}Environment: $CKA_ENV   |   ./cka start <id>${NC}"
+}
+
+cmd_env() {
+  CKA_ENV=""; ensure_env
+  echo "${BOLD}Context:${NC}      $(kubectl config current-context 2>/dev/null || echo none)"
+  echo "${BOLD}Environment:${NC}  $CKA_ENV   ${DIM}(override with: export CKA_ENV=kind|kubeadm|managed)${NC}"
+  [[ "$CKA_ENV" == unknown ]] && { err "Cannot reach the cluster with kubectl."; return 1; }
+  echo "${BOLD}Server:${NC}       $(kubectl version -o json 2>/dev/null | jq -r '.serverVersion.gitVersion' 2>/dev/null)"
+  echo "${BOLD}Control plane:${NC} $(control_plane_node || true)"
+  echo "${BOLD}Workers:${NC}      $(worker_nodes | xargs)"
+  echo
+  kubectl get nodes -o wide
+  echo
+  echo "${BOLD}Node access:${NC}"
+  if has_node_access; then
+    local n
+    for n in $(kubectl get nodes -o jsonpath='{.items[*].metadata.name}'); do
+      if node_exec "$n" 'true' >/dev/null 2>&1; then echo "  ${GREEN}✔${NC} $n  ($(node_access_hint "$n"))"
+      else echo "  ${RED}✘${NC} $n  - cannot reach. Configure $CKA_STATE_DIR/hosts or CKA_SSH_USER"; fi
+    done
+  else
+    echo "  ${YELLOW}none${NC} - node-level labs will be skipped"
+  fi
+  echo
+  echo "${BOLD}Add-ons / tools:${NC}"
+  _yn() { if eval "$2" >/dev/null 2>&1; then echo "  ${GREEN}✔${NC} $1"; else echo "  ${YELLOW}✘${NC} $1 ${DIM}$3${NC}"; fi; }
+  _yn "helm CLI"              'command -v helm'                                   "(needed by lab 05, plus jq)"
+  _yn "openssl"               'command -v openssl'                                "(needed by lab 01)"
+  _yn "metrics-server"        'kubectl top nodes'                                 "(cluster/addons.sh metrics-server)"
+  _yn "Gateway API CRDs"      'kubectl get crd gateways.gateway.networking.k8s.io' "(cluster/addons.sh gateway-api)"
+  _yn "default StorageClass"  "kubectl get sc -o jsonpath='{.items[*].metadata.annotations.storageclass\.kubernetes\.io/is-default-class}' | grep -q true" "(cluster/addons.sh local-path)"
+  _yn "IngressClass"          'kubectl get ingressclass -o name | grep -q .'      "(optional: cluster/addons.sh ingress-nginx)"
+  echo "  CNI/daemonsets in kube-system: $(kubectl -n kube-system get ds -o jsonpath='{.items[*].metadata.name}' 2>/dev/null)"
+}
+
+cmd_start() {
+  ensure_env; load_lab "${1:-}"
+  [[ "$CKA_ENV" == unknown ]] && die "Cannot reach the cluster with kubectl."
+  local why; why=$(lab_requirements) || skip "Lab $LAB_ID $why (environment: $CKA_ENV)"
+  info "Cleaning up any previous run of lab $LAB_ID..."
+  run_reset
+  mkdir -p "$LAB_WORK"
+  info "Setting up lab $LAB_ID..."
+  bash "$LAB_DIR/setup.sh"
+  local rc=$?
+  (( rc == 3 )) && exit 3
+  (( rc != 0 )) && die "Setup failed (rc=$rc). Fix the issue and re-run: ./cka start $LAB_ID"
+  lab_state_set _STARTED "$(date +%s)"
+  ok "Lab ready."
+  cmd_task "$LAB_ID"
+}
+
+cmd_task() {
+  ensure_env; load_lab "${1:-}"
+  header
+  [[ -f "$LAB_STATE" ]] || warn "Lab not started yet - run: ./cka start $LAB_ID"
+  echo; render "$LAB_DIR/task.md"; echo
+  echo "${DIM}When done: ./cka check $LAB_ID    |    Scratch dir: $LAB_WORK${NC}"
+}
+
+cmd_check() {
+  ensure_env; load_lab "${1:-}"
+  header
+  [[ -f "$LAB_STATE" ]] || warn "Lab not started (./cka start $LAB_ID) - checking anyway."
+  echo
+  local resf; resf=$(mktemp)
+  CHECK_RESULT_FILE="$resf" bash "$LAB_DIR/check.sh"
+  local rc=$? score; score=$(cat "$resf" 2>/dev/null); rm -f "$resf"
+  (( rc == 3 )) && exit 3
+  local started elapsed=""
+  started=$(lab_state_get _STARTED 2>/dev/null || true)
+  if [[ -n "$started" ]]; then
+    elapsed=$(( ($(date +%s) - started) / 60 ))
+    echo "  ${DIM}Time since start: ${elapsed} min (suggested: ${TIME} min)${NC}"
+  fi
+  local status=FAIL; (( rc == 0 )) && status=PASS
+  echo "$LAB_ID|$status|$score|$(date +%s)|$elapsed" >>"$PROGRESS_FILE"
+  return $rc
+}
+
+cmd_solution() {
+  ensure_env; load_lab "${1:-}"
+  header
+  echo; render "$LAB_DIR/solution.md"
+}
+
+cmd_reset() {
+  ensure_env
+  local target=${1:-}
+  if [[ "$target" == all ]]; then
+    local f
+    for f in "$CKA_STATE_DIR"/lab-*.state; do
+      [[ -e "$f" ]] || continue
+      local id=${f##*/lab-}; id=${id%.state}
+      load_lab "$id"; info "Resetting lab $LAB_ID ($TITLE)"; run_reset
+    done
+    ok "All started labs reset."
+  else
+    load_lab "$target"; info "Resetting lab $LAB_ID ($TITLE)"; run_reset; ok "Lab $LAB_ID reset."
+  fi
+}
+
+cmd_progress() {
+  local d total=0 passed=0
+  declare -A dom_total=() dom_pass=()
+  for d in "$CKA_ROOT"/labs/*/; do
+    load_lab "$(basename "$d")"
+    total=$((total + 1)); dom_total[$DOMAIN]=$(( ${dom_total[$DOMAIN]:-0} + 1 ))
+    if [[ "$(last_result "$LAB_ID")" == PASS* ]]; then
+      passed=$((passed + 1)); dom_pass[$DOMAIN]=$(( ${dom_pass[$DOMAIN]:-0} + 1 ))
+    fi
+  done
+  printf "${BOLD}%-36s %s${NC}\n" "DOMAIN" "PASSED"
+  local key
+  for key in "${!dom_total[@]}"; do printf "%-36s %s/%s\n" "$key" "${dom_pass[$key]:-0}" "${dom_total[$key]}"; done | sort
+  echo; echo "${BOLD}Total: $passed/$total labs passed${NC}"
+}
+
+case "${1:-}" in
+  list|ls)          cmd_list ;;
+  env)              cmd_env ;;
+  start)            cmd_start "${2:-}" ;;
+  task|show)        cmd_task "${2:-}" ;;
+  check|verify)     cmd_check "${2:-}" ;;
+  solution|sol)     cmd_solution "${2:-}" ;;
+  reset|clean)      cmd_reset "${2:-}" ;;
+  progress|score)   cmd_progress ;;
+  -h|--help|help|"") usage ;;
+  *) err "Unknown command: $1"; usage; exit 1 ;;
+esac

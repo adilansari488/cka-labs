@@ -1,0 +1,6 @@
+TITLE="RBAC: ServiceAccount + ClusterRole bound per namespace"
+DOMAIN="Cluster Architecture"
+REQUIRES="none"
+NAMESPACES="cka-02"
+TIME="12"
+DIFFICULTY="medium"

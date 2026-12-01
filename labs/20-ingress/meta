@@ -1,0 +1,6 @@
+TITLE="Ingress with TLS, path types and default backend"
+DOMAIN="Services & Networking"
+REQUIRES="none"
+NAMESPACES="cka-20"
+TIME="10"
+DIFFICULTY="medium"

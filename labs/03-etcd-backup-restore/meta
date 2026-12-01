@@ -1,0 +1,6 @@
+TITLE="etcd: snapshot backup and restore"
+DOMAIN="Cluster Architecture"
+REQUIRES="node"
+NAMESPACES="cka-03"
+TIME="20"
+DIFFICULTY="hard"

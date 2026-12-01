@@ -1,0 +1,6 @@
+TITLE="Monitor: kubectl top, container logs, previous logs, events"
+DOMAIN="Troubleshooting"
+REQUIRES="none"
+NAMESPACES="cka-32"
+TIME="10"
+DIFFICULTY="easy"

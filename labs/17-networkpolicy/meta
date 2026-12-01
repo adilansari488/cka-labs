@@ -1,0 +1,6 @@
+TITLE="NetworkPolicy: pick the right policy + default deny"
+DOMAIN="Services & Networking"
+REQUIRES="none"
+NAMESPACES="cka-17-frontend cka-17-backend cka-17-other"
+TIME="15"
+DIFFICULTY="medium"

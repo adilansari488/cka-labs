@@ -1,0 +1,6 @@
+TITLE="ConfigMaps & Secrets: env, envFrom, projected keys, modes"
+DOMAIN="Workloads & Scheduling"
+REQUIRES="none"
+NAMESPACES="cka-10"
+TIME="12"
+DIFFICULTY="medium"

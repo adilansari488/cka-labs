@@ -1,0 +1,6 @@
+TITLE="Gateway API: Gateway + HTTPRoute (TLS, paths, weights)"
+DOMAIN="Services & Networking"
+REQUIRES="none"
+NAMESPACES="cka-18"
+TIME="15"
+DIFFICULTY="medium"

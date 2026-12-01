@@ -1,0 +1,6 @@
+TITLE="Troubleshoot: broken kube-scheduler (static pod)"
+DOMAIN="Troubleshooting"
+REQUIRES="node"
+NAMESPACES="cka-31"
+TIME="10"
+DIFFICULTY="hard"

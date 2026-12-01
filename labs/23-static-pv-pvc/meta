@@ -1,0 +1,6 @@
+TITLE="Static PV + PVC with node affinity (hostPath)"
+DOMAIN="Storage"
+REQUIRES="none"
+NAMESPACES="cka-23"
+TIME="12"
+DIFFICULTY="medium"

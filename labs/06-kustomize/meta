@@ -1,0 +1,6 @@
+TITLE="Kustomize: base + prod overlay"
+DOMAIN="Cluster Architecture"
+REQUIRES="none"
+NAMESPACES="cka-06"
+TIME="15"
+DIFFICULTY="medium"

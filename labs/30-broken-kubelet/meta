@@ -1,0 +1,6 @@
+TITLE="Troubleshoot: worker node NotReady (kubelet)"
+DOMAIN="Troubleshooting"
+REQUIRES="node"
+NAMESPACES="cka-30"
+TIME="12"
+DIFFICULTY="hard"

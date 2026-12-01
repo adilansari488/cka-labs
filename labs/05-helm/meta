@@ -1,0 +1,6 @@
+TITLE="Helm: install, upgrade, rollback, template"
+DOMAIN="Cluster Architecture"
+REQUIRES="helm jq"
+NAMESPACES="cka-05"
+TIME="15"
+DIFFICULTY="medium"

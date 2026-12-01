@@ -1,0 +1,6 @@
+TITLE="Troubleshoot: Pending pods (resources, selectors, taints, PVC)"
+DOMAIN="Troubleshooting"
+REQUIRES="none"
+NAMESPACES="cka-28"
+TIME="15"
+DIFFICULTY="medium"

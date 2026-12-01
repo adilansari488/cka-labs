@@ -1,0 +1,6 @@
+TITLE="Init container + native sidecar (restartPolicy: Always)"
+DOMAIN="Workloads & Scheduling"
+REQUIRES="none"
+NAMESPACES="cka-15"
+TIME="12"
+DIFFICULTY="medium"

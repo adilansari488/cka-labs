@@ -1,0 +1,6 @@
+TITLE="StorageClass: new default class + dynamic provisioning"
+DOMAIN="Storage"
+REQUIRES="none"
+NAMESPACES="cka-24"
+TIME="10"
+DIFFICULTY="medium"

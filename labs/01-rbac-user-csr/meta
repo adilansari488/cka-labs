@@ -1,0 +1,6 @@
+TITLE="RBAC: user access via CSR + Role"
+DOMAIN="Cluster Architecture"
+REQUIRES="openssl"
+NAMESPACES="cka-01"
+TIME="10"
+DIFFICULTY="medium"

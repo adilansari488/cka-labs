@@ -1,0 +1,6 @@
+TITLE="PriorityClass: value relative to existing classes"
+DOMAIN="Workloads & Scheduling"
+REQUIRES="none"
+NAMESPACES="cka-14"
+TIME="8"
+DIFFICULTY="easy"

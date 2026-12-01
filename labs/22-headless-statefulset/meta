@@ -1,0 +1,6 @@
+TITLE="Headless Service + StatefulSet DNS"
+DOMAIN="Services & Networking"
+REQUIRES="none"
+NAMESPACES="cka-22"
+TIME="12"
+DIFFICULTY="medium"

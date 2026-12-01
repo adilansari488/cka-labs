@@ -1,0 +1,6 @@
+TITLE="StatefulSet volumeClaimTemplates + PVC retention policy"
+DOMAIN="Storage"
+REQUIRES="none"
+NAMESPACES="cka-25"
+TIME="15"
+DIFFICULTY="medium"

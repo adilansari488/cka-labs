@@ -1,0 +1,14 @@
+# Default values for webapp.
+replicaCount: 1
+
+image:
+  repository: nginx
+  tag: "1.25"
+  pullPolicy: IfNotPresent
+
+service:
+  type: ClusterIP
+  port: 80
+
+# Override the generated resource names (default: <release>-webapp)
+fullnameOverride: ""

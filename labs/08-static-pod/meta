@@ -1,0 +1,6 @@
+TITLE="Static Pod on a worker node"
+DOMAIN="Cluster Architecture"
+REQUIRES="node"
+NAMESPACES="cka-08"
+TIME="10"
+DIFFICULTY="easy"

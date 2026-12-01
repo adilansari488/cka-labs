@@ -1,0 +1,6 @@
+TITLE="Troubleshoot: PVCs stuck Pending (mismatch + Released PV)"
+DOMAIN="Storage"
+REQUIRES="none"
+NAMESPACES="cka-26"
+TIME="12"
+DIFFICULTY="medium"

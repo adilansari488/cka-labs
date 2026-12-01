@@ -1,0 +1,6 @@
+TITLE="ResourceQuota + LimitRange: fit 3 replicas in a quota"
+DOMAIN="Workloads & Scheduling"
+REQUIRES="none"
+NAMESPACES="cka-12"
+TIME="12"
+DIFFICULTY="medium"

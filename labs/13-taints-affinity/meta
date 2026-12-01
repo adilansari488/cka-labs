@@ -1,0 +1,6 @@
+TITLE="Taints, tolerations, node & pod (anti-)affinity"
+DOMAIN="Workloads & Scheduling"
+REQUIRES="none"
+NAMESPACES="cka-13"
+TIME="15"
+DIFFICULTY="medium"
