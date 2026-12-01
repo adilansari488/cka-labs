@@ -1,54 +1,165 @@
-# CKA Practice Labs
+# CKA Practice Labs: Free Hands-On Labs for the Certified Kubernetes Administrator Exam
 
-32 hands-on labs covering the current CKA curriculum (2025+ revision). Each lab builds a
-real scenario on your cluster. You solve it with `kubectl` (plus SSH where needed), and
-an automated checker grades your work.
+> **32 free, auto-graded labs for the CKA (Certified Kubernetes Administrator) exam, following the latest 2025+ curriculum.** Run them on your own Kubernetes cluster: **kind** on a laptop, **kubeadm** on cloud VMs, or managed **AWS EKS**. Each lab builds a real broken or incomplete scenario, you fix it with `kubectl`, and a checker grades your work item by item, the way the real exam does.
 
-```
-./cka list                 # all labs, status, and which ones can run on this cluster
-./cka env                  # detected environment, node access, add-ons
-./cka start 05             # build the scenario and print the task
-./cka task 05              # print the task again
-./cka check 05             # grade your work: PASS/FAIL per item + score
-./cka solution 05          # reference solution
-./cka reset 05             # clean up (or: ./cka reset all)
-./cka progress             # passed labs per domain
-```
+![CKA](https://img.shields.io/badge/CKA-2025%2B%20curriculum-326CE5?logo=kubernetes&logoColor=white)
+![Labs](https://img.shields.io/badge/labs-32-success)
+![Auto-graded](https://img.shields.io/badge/auto--graded-yes-brightgreen)
+![Platforms](https://img.shields.io/badge/runs%20on-kind%20%7C%20kubeadm%20%7C%20EKS-informational)
+![Bash](https://img.shields.io/badge/made%20with-bash-4EAA25?logo=gnubash&logoColor=white)
 
-`<lab>` can be a number (`5`, `05`) or part of the name (`helm`).
+**Topics covered:** etcd backup and restore · kubeadm cluster upgrade · RBAC · Helm · Kustomize · CRDs · Gateway API · NetworkPolicy · Ingress · CoreDNS · StorageClass/PV/PVC · HPA · PriorityClass · native sidecars · troubleshooting kubelet, control plane, pods and Services.
 
 ---
 
-## 1. Requirements (on the machine where you run `./cka`)
+## Table of contents
 
-- `bash` ≥ 4, `kubectl` configured for the target cluster, `jq`
-- `openssl` (labs 01, 18–20), `helm` (lab 05)
-- kind: `docker` (node-level labs use `docker exec`)
-- kubeadm VMs: SSH key access to the nodes and **passwordless sudo** on the nodes
+- [Why these labs?](#why-these-labs)
+- [Quick start (5 minutes)](#quick-start-5-minutes)
+- [CKA exam domains and lab coverage](#cka-exam-domains-and-lab-coverage)
+- [Full lab list](#full-lab-list)
+- [Supported environments: kind, kubeadm, EKS](#supported-environments-kind-kubeadm-eks)
+- [Commands](#commands)
+- [Optional add-ons](#optional-add-ons)
+- [CKA exam tips](#cka-exam-tips)
+- [FAQ](#faq)
+- [How it works / write your own lab](#how-it-works--write-your-own-lab)
+- [Contributing](#contributing)
+- [Disclaimer](#disclaimer)
 
-## 2. Supported environments
+---
 
-The runner detects your environment automatically (`./cka env`). To override it:
-`export CKA_ENV=kind|kubeadm|managed`.
+## Why these labs?
 
-| Environment | How it is detected | Node-level labs (🖥) |
-|---|---|---|
-| **kind** | node providerID `kind://` | yes, via `docker exec <node>` |
-| **kubeadm** (cloud/local VMs) | `kube-apiserver` static pods in `kube-system` | yes, via `ssh <node> sudo` (or local sudo if you run on the node) |
-| **managed** (EKS/GKE/AKS) | anything else | **skipped** (no node or control-plane access) |
+Most CKA study material is reading or multiple-choice. The CKA is a **performance-based exam**: you get a terminal and a set of tasks. These labs reproduce that format.
 
-### kind (laptop)
+- **Real scenarios.** Each lab breaks or prepares something on your cluster: a crashed scheduler, a NotReady node, a broken Service, a PVC stuck Pending.
+- **Automatic grading.** `./cka check <lab>` verifies the live cluster state, not your YAML files. It also tests real traffic, DNS and RBAC permissions where possible.
+- **Exam-level difficulty.** Tasks are written in the style of the real exam, including the newer topics added in the **February 2025 curriculum update** (Gateway API, Helm, Kustomize, CRDs, native sidecars, PriorityClass).
+- **Repeatable.** `./cka start` always resets a lab first, so you can retry it until it's muscle memory.
+- **Free and local.** No subscription and no time-limited sessions. It's just bash and `kubectl` on a cluster you control.
+- **Reference solutions.** Every lab includes the solution, the key lesson, and a link to the official docs.
+
+---
+
+## Quick start (5 minutes)
+
+**Requirements:** `bash` 4+, `kubectl`, `jq`, and a Kubernetes cluster. Lab 01 also needs `openssl`, lab 05 needs `helm`, and kind clusters need `docker`.
+
 ```bash
-kind create cluster --name cka --config cluster/kind-config.yaml
-cluster/addons.sh recommended          # metrics-server + Gateway API CRDs
-./cka env
-```
-> NetworkPolicy: kindnet enforces it from kind v0.24. On older versions use
-> `cluster/kind-config-calico.yaml` + `cluster/addons.sh calico`.
+git clone https://github.com/adilansari488/cka-labs.git
+cd cka-labs
 
-### kubeadm VMs
-Run `./cka` on the control-plane node, or on any machine with kubectl access plus SSH to the nodes.
-If node names don't resolve as SSH hosts, map them:
+# Laptop: create a 3-node kind cluster (1 control plane + 2 workers)
+kind create cluster --name cka --config cluster/kind-config.yaml
+cluster/addons.sh recommended        # metrics-server + Gateway API CRDs (+ storage if missing)
+
+./cka env                            # detect environment, node access and add-ons
+./cka list                           # list all 32 labs and your progress
+./cka start 1                        # build lab 01 and print the task
+./cka check 1                        # grade your work
+./cka solution 1                     # show the reference solution
+```
+
+Example output of `./cka check`:
+
+```
+  ✔ PASS  CSR 'jane' uses signer kube-apiserver-client
+  ✔ PASS  CSR 'jane' is Approved
+  ✘ FAIL  jane cannot delete pods in cka-01  (got: 'yes', want: 'no')
+  ...
+  Score: 12/13 (92%)
+  Time since start: 9 min (suggested: 10 min)
+```
+
+---
+
+## CKA exam domains and lab coverage
+
+The labs follow the official [CNCF CKA curriculum](https://github.com/cncf/curriculum) domain weights:
+
+| CKA exam domain | Exam weight | Labs |
+|---|---|---|
+| Troubleshooting | **30%** | 27, 28, 29, 30, 31, 32 |
+| Cluster Architecture, Installation & Configuration | **25%** | 01–08 |
+| Services & Networking | **20%** | 16–22 |
+| Workloads & Scheduling | **15%** | 09–15 |
+| Storage | **10%** | 23–26 |
+
+---
+
+## Full lab list
+
+🖥 = needs node access (kind or kubeadm) · ⚙ = kubeadm clusters only
+
+### Cluster Architecture, Installation & Configuration
+| # | Lab | What you practise |
+|---|---|---|
+| 01 | RBAC: user access via CSR | CertificateSigningRequest, approve a user certificate, Role, RoleBinding, build a kubeconfig |
+| 02 | ServiceAccount + ClusterRole | ClusterRole bound per namespace, `kubectl auth can-i`, token automount |
+| 03 | 🖥 etcd backup and restore | `etcdctl snapshot save`, `etcdutl snapshot restore`, editing the etcd static pod |
+| 04 | ⚙ kubeadm upgrade | `kubeadm upgrade plan/apply`, drain, kubelet/kubectl upgrade, uncordon |
+| 05 | Helm | install, upgrade, rollback, `helm template`, `helm get values` |
+| 06 | Kustomize | base + overlay, namePrefix, images, configMapGenerator, `kubectl apply -k` |
+| 07 | CRDs and custom resources | explore CRDs, `kubectl explain`, write a CRD with validation and printer columns |
+| 08 | 🖥 Static pod | find `staticPodPath`, create a static pod on a worker node |
+
+### Workloads & Scheduling
+| # | Lab | What you practise |
+|---|---|---|
+| 09 | Deployment rollout and rollback | RollingUpdate strategy, change-cause, `kubectl rollout undo` |
+| 10 | ConfigMaps and Secrets | env, envFrom, projected keys, file modes, immutable ConfigMaps |
+| 11 | HorizontalPodAutoscaler | autoscaling/v2, CPU target, scaling `behavior` |
+| 12 | ResourceQuota + LimitRange | requests/limits sized so replicas fit inside a quota |
+| 13 | Taints, tolerations, affinity | nodeAffinity, podAntiAffinity, NoSchedule taints |
+| 14 | PriorityClass | value relative to existing classes, preemption |
+| 15 | Init containers + native sidecars | `initContainers` with `restartPolicy: Always` (Kubernetes 1.29+) |
+
+### Services & Networking
+| # | Lab | What you practise |
+|---|---|---|
+| 16 | Services | ClusterIP, NodePort, named target ports, `kubectl expose`, EndpointSlices |
+| 17 | NetworkPolicy | choose the least-permissive policy, default deny ingress/egress, DNS egress |
+| 18 | Gateway API | Gateway, HTTPRoute, TLS termination, path matching, weighted canary |
+| 19 | Ingress → Gateway API migration | translate an Ingress to Gateway + HTTPRoute, HTTP→HTTPS redirect |
+| 20 | Ingress | TLS secret, pathType Prefix/Exact, default backend, annotations |
+| 21 | CoreDNS | fix broken cluster DNS, edit the Corefile, `hosts` plugin |
+| 22 | Headless Service + StatefulSet | stable pod DNS names, headless lookups |
+
+### Storage
+| # | Lab | What you practise |
+|---|---|---|
+| 23 | Static PV and PVC | hostPath PV, node affinity, binding, read-only mounts |
+| 24 | StorageClass and dynamic provisioning | default StorageClass, WaitForFirstConsumer, Retain, volume expansion |
+| 25 | StatefulSet volumeClaimTemplates | per-pod PVCs, `persistentVolumeClaimRetentionPolicy` |
+| 26 | Troubleshoot PVC Pending | access mode / size / class mismatch, re-binding a Released PV |
+
+### Troubleshooting
+| # | Lab | What you practise |
+|---|---|---|
+| 27 | CrashLoopBackOff | CreateContainerConfigError, wrong command, liveness probe, OOMKilled |
+| 28 | Pending pods | insufficient CPU, nodeSelector, taints, missing PVC |
+| 29 | Services without endpoints | selector mismatch, targetPort, readiness probe |
+| 30 | 🖥 Worker node NotReady | kubelet stopped/disabled, broken kubelet config, `journalctl`, `systemctl` |
+| 31 | 🖥 Broken kube-scheduler | static pod manifest errors, `crictl`, control-plane logs |
+| 32 | Monitoring and logs | `kubectl top`, multi-container logs, `--previous` logs, events |
+
+---
+
+## Supported environments: kind, kubeadm, EKS
+
+The runner detects the environment automatically. To override it, run `export CKA_ENV=kind|kubeadm|managed`.
+
+| Environment | Detected by | Node-level labs (🖥) |
+|---|---|---|
+| **kind** (laptop / WSL2 / macOS) | node providerID `kind://` | ✅ through `docker exec` |
+| **kubeadm** (cloud or local VMs) | `kube-apiserver` static pods | ✅ through `ssh <node> sudo`, or local sudo when run on the node |
+| **Managed** (AWS EKS, GKE, AKS) | anything else | ⏭ skipped automatically (no node access) |
+
+### kubeadm on cloud VMs (AWS EC2, GCP, Azure, Hetzner…)
+
+Run `./cka` on the control-plane node, or on any machine with `kubectl` access plus SSH to the nodes. The nodes need passwordless `sudo`. If node names aren't resolvable SSH hosts, map them:
+
 ```bash
 mkdir -p ~/.cka-labs
 cat > ~/.cka-labs/hosts <<EOF
@@ -56,94 +167,132 @@ controlplane  ubuntu@10.0.1.10
 worker-1      ubuntu@10.0.1.11
 worker-2      ubuntu@10.0.1.12
 EOF
-# or simply: export CKA_SSH_USER=ubuntu
-cluster/addons.sh recommended          # also installs local-path-provisioner if there's no default StorageClass
-./cka env                              # shows ✔/✘ node reachability
+# or: export CKA_SSH_USER=ubuntu
+./cka env        # shows ✔/✘ reachability for every node
 ```
 
-### EKS / managed
+### AWS EKS
+
 ```bash
 cluster/addons.sh metrics-server gateway-api
-./cka list                             # node-level labs show "SKIP"
+./cka list       # node-level labs show "SKIP"
 ```
 
-## 3. Optional add-ons (`cluster/addons.sh`)
+> 💸 On EKS, the storage labs create real EBS volumes, and Gateway controllers can create load balancers. Run `./cka reset <lab>` when you're done.
+
+---
+
+## Commands
+
+| Command | Description |
+|---|---|
+| `./cka list` | All labs with domain, status (PASS/FAIL/started) and requirements |
+| `./cka env` | Detected environment, nodes, node access, add-ons |
+| `./cka start <lab>` | Reset, build the scenario and print the task |
+| `./cka task <lab>` | Print the task again |
+| `./cka check <lab>` | Grade the lab: PASS/FAIL per item, score and time taken |
+| `./cka solution <lab>` | Reference solution with explanation |
+| `./cka reset <lab\|all>` | Clean up one lab or every started lab |
+| `./cka progress` | Passed labs per CKA domain |
+
+`<lab>` can be a number (`5`, `05`) or part of the name (`helm`, `etcd`).
+
+---
+
+## Optional add-ons
+
+`cluster/addons.sh <name>` installs optional components:
 
 | Add-on | Used by |
 |---|---|
 | `metrics-server` | 11 (HPA), 32 (`kubectl top`) |
-| `gateway-api` (CRDs) | 18, 19. Setup installs the CRDs automatically if they're missing |
-| `envoy-gateway` (needs helm) | 18, 19: a real controller, which adds live checks |
-| `ingress-nginx` | 20: live checks (optional) |
-| `local-path` | storage labs on clusters without a default StorageClass |
-| `calico` | NetworkPolicy enforcement where the CNI doesn't provide it |
+| `gateway-api` | 18, 19 (setup also installs the CRDs automatically if they're missing) |
+| `envoy-gateway` | 18, 19: a real Gateway controller, which adds live traffic checks (needs helm) |
+| `ingress-nginx` | 20: live Ingress checks |
+| `local-path` | Storage labs on clusters without a default StorageClass |
+| `calico` | NetworkPolicy enforcement if your CNI doesn't provide it |
+| `recommended` | metrics-server + Gateway API CRDs (+ local-path if needed) |
 
-Labs never *require* a Gateway or Ingress controller. Without one they check the resource
-specs, and with one they also run live traffic checks.
+The labs never *require* an Ingress or Gateway controller. Without one, they validate the resource specs. With one, they also send real traffic.
 
-## 4. Labs
+---
 
-🖥 = needs node access (kind/kubeadm) · ⚙ = kubeadm only
+## CKA exam tips
 
-| # | Domain | Lab |
-|---|---|---|
-| 01 | Cluster Architecture | RBAC: user certificate via CSR + Role/RoleBinding + kubeconfig |
-| 02 | Cluster Architecture | ServiceAccount + ClusterRole bound namespace-wide |
-| 03 | Cluster Architecture | 🖥 etcd backup & restore |
-| 04 | Cluster Architecture | ⚙ kubeadm control-plane upgrade |
-| 05 | Cluster Architecture | Helm install / upgrade / rollback / template |
-| 06 | Cluster Architecture | Kustomize overlays |
-| 07 | Cluster Architecture | CRDs & custom resources |
-| 08 | Cluster Architecture | 🖥 Static pod on a worker |
-| 09 | Workloads & Scheduling | Deployment rolling update & rollback |
-| 10 | Workloads & Scheduling | ConfigMaps & Secrets (env, volumes, immutable) |
-| 11 | Workloads & Scheduling | HorizontalPodAutoscaler (autoscaling/v2, behavior) |
-| 12 | Workloads & Scheduling | Requests/limits, LimitRange, ResourceQuota |
-| 13 | Workloads & Scheduling | Taints, tolerations, node/pod (anti-)affinity |
-| 14 | Workloads & Scheduling | PriorityClass |
-| 15 | Workloads & Scheduling | Init containers + native sidecars |
-| 16 | Services & Networking | Services: ClusterIP / NodePort / named ports |
-| 17 | Services & Networking | NetworkPolicy (choose the right one + default deny) |
-| 18 | Services & Networking | Gateway API: Gateway + HTTPRoute (TLS, paths, weights) |
-| 19 | Services & Networking | Migrate Ingress → Gateway API |
-| 20 | Services & Networking | Ingress with TLS and path types |
-| 21 | Services & Networking | CoreDNS troubleshooting & customization |
-| 22 | Services & Networking | Headless Service + StatefulSet DNS |
-| 23 | Storage | Static PV / PVC binding |
-| 24 | Storage | StorageClass, dynamic provisioning, default class |
-| 25 | Storage | StatefulSet volumeClaimTemplates + PVC retention |
-| 26 | Storage | Troubleshoot PV/PVC binding (Pending, Released) |
-| 27 | Troubleshooting | CrashLoopBackOff / config errors / OOMKilled |
-| 28 | Troubleshooting | Pending pods (resources, selectors, taints, PVC) |
-| 29 | Troubleshooting | Broken Service / endpoints / readiness |
-| 30 | Troubleshooting | 🖥 Broken kubelet on a worker node |
-| 31 | Troubleshooting | 🖥 Broken kube-scheduler static pod |
-| 32 | Troubleshooting | Logs, events & resource metrics |
+- Use only what the exam allows: `kubectl`, [kubernetes.io/docs](https://kubernetes.io/docs/), [helm.sh/docs](https://helm.sh/docs/) and [gateway-api.sigs.k8s.io](https://gateway-api.sigs.k8s.io/).
+- Set up shortcuts first: `alias k=kubectl` and `export do="--dry-run=client -o yaml"`.
+- Generate YAML imperatively (`k create deploy x --image=nginx $do > x.yaml`), then edit it.
+- Troubleshooting is 30% of the exam. Practise labs 27–32 until you can find the root cause quickly.
+- For node problems, check `systemctl status kubelet`, `journalctl -u kubelet`, `crictl ps -a`, and the manifests in `/etc/kubernetes/manifests/`.
+- Keep an eye on the clock: `./cka check` shows how long you took against the suggested time.
 
-## 5. Tips for exam-style practice
+---
 
-- Use only `kubectl`, `kubernetes.io/docs`, `helm` and `gateway-api.sigs.k8s.io`, just like in the exam.
-- Respect the suggested time shown by `./cka start` and `./cka check`.
-- Set up an alias and a dry-run shortcut: `alias k=kubectl; export do="--dry-run=client -o yaml"`.
-- Run `./cka check` as often as you like. It only reads state, apart from short-lived probe pods.
-- `./cka start` always resets the lab first, so you can retry any lab from scratch.
+## FAQ
 
-## 6. How it works / adding your own labs
+**What is the CKA exam?**
+The Certified Kubernetes Administrator (CKA) is a hands-on, performance-based certification from the Cloud Native Computing Foundation (CNCF) and The Linux Foundation. Candidates solve real tasks on live Kubernetes clusters from the command line, within 2 hours.
+
+**What changed in the CKA curriculum in 2025?**
+The February 2025 update added or emphasised the Gateway API, Helm, Kustomize, CRDs and operators, extension interfaces (CNI, CSI, CRI), native sidecar containers, PriorityClass, workload autoscaling and dynamic volume provisioning. Troubleshooting stays the largest domain at 30%. All of these are covered here.
+
+**Are these labs free?**
+Yes. They are open source and run on your own cluster: a free local kind cluster, your own VMs, or a cloud account.
+
+**Can I practise for the CKA on a laptop?**
+Yes. Use [kind](https://kind.sigs.k8s.io/) with the included `cluster/kind-config.yaml`. That works for all labs except the kubeadm upgrade (lab 04), including the node-level ones.
+
+**Can I use AWS EKS, GKE or AKS?**
+Yes, for every lab that works through the Kubernetes API (27 of 32). Managed clusters don't give you control-plane or node access, so etcd, kubeadm, static pod and kubelet labs are skipped automatically.
+
+**How is a lab graded?**
+`check.sh` inspects the live cluster: object specs, rollout history, pod placement, RBAC (`kubectl auth can-i`), files on nodes, and real HTTP/DNS traffic from temporary probe pods. Each item shows PASS or FAIL with the actual and expected values.
+
+**Do I need to install an Ingress or Gateway controller?**
+No. Without one, the labs check the resource specs. With one (`cluster/addons.sh envoy-gateway` or `ingress-nginx`), they also test live traffic.
+
+**Are these labs safe to run?**
+Most labs only touch their own `cka-NN` namespaces. Labs 03, 04, 21, 30 and 31 deliberately break or change the control plane, a node or cluster DNS. Use a practice cluster. `./cka reset` restores the original state, except for the kubeadm upgrade (lab 04), which can't be undone.
+
+**Is this the same as the official exam simulator?**
+No. This is an independent, community project that complements other preparation. See the [disclaimer](#disclaimer).
+
+---
+
+## How it works / write your own lab
 
 ```
+cka                     # the CLI runner (bash)
+lib/common.sh           # check helpers, environment detection, node_exec (docker exec / ssh)
+cluster/                # kind configs + optional add-on installer
 labs/NN-name/
-  meta          TITLE, DOMAIN, REQUIRES (none|node|kubeadm|<cmd>), NAMESPACES, TIME, DIFFICULTY
-  setup.sh      builds the scenario (may store values with lab_state_set KEY VALUE)
-  task.md       task text; {{KEY}} and {{WORK}} placeholders are filled from lab state
-  check.sh      check / check_eq / check_contains ... then `summary`
-  solution.md   reference solution
-  reset.sh      optional: clean cluster-scoped/node changes (NAMESPACES are deleted automatically)
+  meta                  # TITLE, DOMAIN, REQUIRES (none|node|kubeadm|<cmd>), NAMESPACES, TIME, DIFFICULTY
+  setup.sh              # builds the scenario (stores values with lab_state_set KEY VALUE)
+  task.md               # task text; {{KEY}} and {{WORK}} placeholders are rendered
+  check.sh              # check / check_eq / check_contains ... then `summary`
+  solution.md           # reference solution
+  reset.sh              # optional cleanup of cluster-scoped or node-level changes
 ```
-Helpers live in `lib/common.sh`. `node_exec <node> '<script>'` runs a script as root on any
-node: through `docker exec` on kind, or through SSH or local sudo on kubeadm.
 
-State: `~/.cka-labs/` (progress, per-lab state, ssh hosts) · scratch files: `~/cka-work/<lab>/`.
+- `node_exec <node> '<script>'` runs a script as root on any node: through `docker exec` on kind, or through SSH or local sudo on kubeadm.
+- State is kept in `~/.cka-labs/` (progress, per-lab state, SSH host map).
+- Scratch files go in `~/cka-work/<lab>/`.
 
-> ⚠ Labs 03, 04, 21, 30 and 31 modify control-plane, node or cluster-wide components.
-> Use a practice cluster, not one that matters. Their `reset` restores the original state
-> where that's possible (04, the upgrade, can't be undone).
+> Note: `labs/18-20/static-tls.*` are **throwaway self-signed certificates** for `*.cka.local`. They are used only when `openssl` isn't available, and they aren't secrets.
+
+---
+
+## Contributing
+
+Issues and pull requests are welcome, especially:
+- bug reports from different environments (kind, kubeadm versions, EKS/GKE/AKS, different CNIs)
+- new exam-style labs (copy an existing `labs/NN-*` folder as a template)
+- better checks or alternative solutions
+
+If this project helps you prepare, please ⭐ **star the repo** so other CKA candidates can find it.
+
+---
+
+## Disclaimer
+
+This is an independent community project and is **not affiliated with, endorsed by, or sponsored by the CNCF or The Linux Foundation**. CKA, Certified Kubernetes Administrator and Kubernetes are trademarks of The Linux Foundation. The labs contain no real exam questions. They are original practice tasks based on the public [CKA curriculum](https://github.com/cncf/curriculum).

@@ -1,0 +1,19 @@
+# Never commit credentials or local cluster access
+*.kubeconfig
+kubeconfig*
+.kube/
+.env
+.env.*
+*.pem
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+# Local runner state / scratch (lives in $HOME by default, ignored here just in case)
+.cka-labs/
+cka-work/
+# Editor / OS junk
+.vscode/
+.idea/
+.DS_Store
+*.swp
