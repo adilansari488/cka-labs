@@ -153,7 +153,7 @@ The runner detects the environment automatically. To override it, run `export CK
 | Environment | Detected by | Node-level labs (🖥) |
 |---|---|---|
 | **kind** (laptop / WSL2 / macOS) | node providerID `kind://` | ✅ through `docker exec` |
-| **kubeadm** (cloud or local VMs) | `kube-apiserver` static pods | ✅ through `ssh <node> sudo`, or local sudo when run on the node |
+| **kubeadm** (cloud or local VMs) | `kube-apiserver` static pods | ✅ through `container exec` (kiac / Apple containers), `docker exec` (kubeadm-in-docker), `ssh <node> sudo`, or local sudo when run on the node |
 | **Managed** (AWS EKS, GKE, AKS) | anything else | ⏭ skipped automatically (no node access) |
 
 ### kubeadm on cloud VMs (AWS EC2, GCP, Azure, Hetzner…)
@@ -170,6 +170,12 @@ EOF
 # or: export CKA_SSH_USER=ubuntu
 ./cka env        # shows ✔/✘ reachability for every node
 ```
+
+### kubeadm on a Mac with kiac (Apple containers)
+
+Clusters created with kiac run each node as an Apple container. The runner detects this automatically: if a running container with the node's name exists (`container inspect <node>`), node-level labs use `container exec -i <node> bash`. No SSH setup is needed.
+
+To force a transport for every node, set `export CKA_NODE_TRANSPORT=apple|docker|ssh|local`.
 
 ### AWS EKS
 
@@ -263,7 +269,7 @@ No. This is an independent, community project that complements other preparation
 
 ```
 cka                     # the CLI runner (bash)
-lib/common.sh           # check helpers, environment detection, node_exec (docker exec / ssh)
+lib/common.sh           # check helpers, environment detection, node_exec (docker / container exec / ssh)
 cluster/                # kind configs + optional add-on installer
 labs/NN-name/
   meta                  # TITLE, DOMAIN, REQUIRES (none|node|kubeadm|<cmd>), NAMESPACES, TIME, DIFFICULTY
@@ -274,7 +280,7 @@ labs/NN-name/
   reset.sh              # optional cleanup of cluster-scoped or node-level changes
 ```
 
-- `node_exec <node> '<script>'` runs a script as root on any node: through `docker exec` on kind, or through SSH or local sudo on kubeadm.
+- `node_exec <node> '<script>'` runs a script as root on any node: through `docker exec` on kind; on kubeadm through `container exec` (kiac), `docker exec`, SSH, or local sudo.
 - State is kept in `~/.cka-labs/` (progress, per-lab state, SSH host map).
 - Scratch files go in `~/cka-work/<lab>/`.
 

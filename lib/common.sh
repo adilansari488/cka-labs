@@ -96,24 +96,49 @@ node_ssh_target() {
   if [[ -n "$t" ]]; then echo "$t"; else echo "${CKA_SSH_USER:+$CKA_SSH_USER@}$node"; fi
 }
 
+# node_transport <node>  -> how we reach a node: local | apple | docker | ssh | none
+#   Override for all nodes with CKA_NODE_TRANSPORT=local|apple|docker|ssh.
+#   apple  = Apple's `container` CLI (e.g. kiac clusters, where each node is a container VM)
+#   docker = node runs as a docker container (kind, or kubeadm-in-docker)
+node_transport() {
+  local node=$1 t=""
+  if [[ -n "${CKA_NODE_TRANSPORT:-}" ]]; then echo "$CKA_NODE_TRANSPORT"; return; fi
+  _apple_has()  { command -v container >/dev/null 2>&1 && container inspect "$1" 2>/dev/null | grep -Eq '"state" *: *"running"'; }
+  _docker_has() { command -v docker >/dev/null 2>&1 && [[ "$(docker inspect -f '{{.State.Running}}' "$1" 2>/dev/null)" == true ]]; }
+  case "${CKA_ENV:-}" in
+    kind)
+      if _docker_has "$node"; then t=docker
+      elif _apple_has "$node"; then t=apple
+      else t=docker; fi ;;
+    kubeadm)
+      if [[ "$node" == "$(hostname)" || "$node" == "$(hostname -s)" || "$node" == "$(hostname -f 2>/dev/null)" ]]; then t=local
+      # explicit SSH config (hosts file entry or CKA_SSH_USER) always wins
+      elif [[ -n "${CKA_SSH_USER:-}" ]] || { [[ -f "$CKA_STATE_DIR/hosts" ]] && awk -v n="$node" '$1==n {f=1} END {exit !f}' "$CKA_STATE_DIR/hosts"; }; then t=ssh
+      elif _apple_has "$node"; then t=apple
+      elif _docker_has "$node"; then t=docker
+      else t=ssh; fi ;;
+    *) t=none ;;
+  esac
+  echo "$t"
+}
+
 # node_exec <node> '<bash script>'   - runs script as root on the node
-#   kind    -> docker exec into the node container
-#   kubeadm -> local sudo if we ARE that node, else ssh <target> sudo bash
+#   local  -> sudo bash on this machine (we ARE that node)
+#   apple  -> container exec into the node (kiac / Apple container)
+#   docker -> docker exec into the node container (kind)
+#   ssh    -> ssh <target> sudo bash
 node_exec() {
   local node=$1; shift
   # sudo's secure_path drops /usr/local/bin on some distros (etcdctl, crictl live there)
   local script="export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:\$PATH
 $*"
-  case "${CKA_ENV:-}" in
-    kind)
-      docker exec -i "$node" bash -s <<<"$script" ;;
-    kubeadm)
-      if [[ "$node" == "$(hostname)" || "$node" == "$(hostname -s)" || "$node" == "$(hostname -f 2>/dev/null)" ]]; then
-        sudo -n bash -s <<<"$script"
-      else
-        ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10 \
-          "$(node_ssh_target "$node")" sudo -n bash -s <<<"$script"
-      fi ;;
+  case "$(node_transport "$node")" in
+    local)  sudo -n bash -s <<<"$script" ;;
+    apple)  container exec -i "$node" bash -s <<<"$script" ;;
+    docker) docker exec -i "$node" bash -s <<<"$script" ;;
+    ssh)
+      ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10 \
+        "$(node_ssh_target "$node")" sudo -n bash -s <<<"$script" ;;
     *) err "node access is not available on '${CKA_ENV:-unknown}' clusters"; return 1 ;;
   esac
 }
@@ -121,10 +146,12 @@ $*"
 # How the user should reach a node (printed in task text)
 node_access_hint() {
   local node=$1
-  case "${CKA_ENV:-}" in
-    kind)    echo "docker exec -it $node bash" ;;
-    kubeadm) echo "ssh $(node_ssh_target "$node")   (then: sudo -i)" ;;
-    *)       echo "n/a" ;;
+  case "$(node_transport "$node")" in
+    local)  echo "already on $node   (sudo -i)" ;;
+    apple)  echo "container exec -it $node bash" ;;
+    docker) echo "docker exec -it $node bash" ;;
+    ssh)    echo "ssh $(node_ssh_target "$node")   (then: sudo -i)" ;;
+    *)      echo "n/a" ;;
   esac
 }
 

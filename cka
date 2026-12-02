@@ -136,7 +136,7 @@ cmd_env() {
     local n
     for n in $(kubectl get nodes -o jsonpath='{.items[*].metadata.name}'); do
       if node_exec "$n" 'true' >/dev/null 2>&1; then echo "  ${GREEN}✔${NC} $n  ($(node_access_hint "$n"))"
-      else echo "  ${RED}✘${NC} $n  - cannot reach. Configure $CKA_STATE_DIR/hosts or CKA_SSH_USER"; fi
+      else echo "  ${RED}✘${NC} $n  - cannot reach via $(node_transport "$n"). Configure $CKA_STATE_DIR/hosts, CKA_SSH_USER or CKA_NODE_TRANSPORT"; fi
     done
   else
     echo "  ${YELLOW}none${NC} - node-level labs will be skipped"
