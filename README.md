@@ -2,7 +2,7 @@
 
 > **32 free, auto-graded labs for the CKA (Certified Kubernetes Administrator) exam, following the latest curriculum.** Run them on your own Kubernetes cluster: **kind** on a laptop, **kubeadm** on cloud VMs, or managed **AWS EKS**. Each lab builds a real broken or incomplete scenario, you fix it with `kubectl`, and a checker grades your work item by item, the way the real exam does.
 
-![CKA](https://img.shields.io/badge/CKA-2025%2B%20curriculum-326CE5?logo=kubernetes&logoColor=white)
+![CKA](https://img.shields.io/badge/CKA-updated%20curriculum-326CE5?logo=kubernetes&logoColor=white)
 ![Labs](https://img.shields.io/badge/labs-32-success)
 ![Auto-graded](https://img.shields.io/badge/auto--graded-yes-brightgreen)
 ![Platforms](https://img.shields.io/badge/runs%20on-kind%20%7C%20kubeadm%20%7C%20EKS-informational)
