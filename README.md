@@ -295,6 +295,8 @@ Issues and pull requests are welcome, especially:
 - new exam-style labs (copy an existing `labs/NN-*` folder as a template)
 - better checks or alternative solutions
 
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the lab format, guidelines and how to test a lab. AI coding agents should read [AGENTS.md](AGENTS.md).
+
 If this project helps you prepare, please ⭐ **star the repo** so other CKA candidates can find it.
 
 ---
